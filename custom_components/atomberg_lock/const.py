@@ -19,3 +19,7 @@ METHOD_MANUAL: Final[str] = "manual"
 
 # Physical bolt auto-relock latch timeout
 AUTO_LOCK_SECONDS: Final[int] = 5
+
+# Caps unlock_history placed in entity state attributes so HA Recorder stays under 16 KB
+MAX_ATTR_UNLOCK_HISTORY_ITEMS: Final[int] = 40
+MAX_ATTR_UNLOCK_HISTORY_BYTES: Final[int] = 12000

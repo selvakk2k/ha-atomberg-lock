@@ -62,7 +62,7 @@ class AtombergLockEntity(AtombergLockBaseEntity, LockEntity):
             "last_sync_ble_count": self.coordinator.last_sync_ble_count,
             "last_sync_cloud_status": self.coordinator.last_sync_cloud_status,
             "last_sync_cloud_count": self.coordinator.last_sync_cloud_count,
-            "unlock_history": list(self.coordinator.unlock_history),
+            "unlock_history": self.coordinator.get_attribute_unlock_history(),
             "unlock_count": len(self.coordinator.unlock_history),
         }
         event = self.coordinator.last_event

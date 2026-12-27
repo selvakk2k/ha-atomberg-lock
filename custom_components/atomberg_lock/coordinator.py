@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import timedelta
+import json
 import logging
 import time
 from typing import Any
@@ -22,7 +23,16 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from .ble import AtombergLockBLE
 from pyatomberg.lock.hsj_protocol import LiveEvent, format_ist_time
 
-from .const import AUTO_LOCK_SECONDS, CONF_MAC, CONF_MASTER_KEY, CONF_SALT, CONF_SLOT_MAPPINGS, DOMAIN
+from .const import (
+    AUTO_LOCK_SECONDS,
+    CONF_MAC,
+    CONF_MASTER_KEY,
+    CONF_SALT,
+    CONF_SLOT_MAPPINGS,
+    DOMAIN,
+    MAX_ATTR_UNLOCK_HISTORY_BYTES,
+    MAX_ATTR_UNLOCK_HISTORY_ITEMS,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -234,6 +244,19 @@ class AtombergLockCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if len(merged) > 100:
             merged = merged[:100]
         self.unlock_history = merged
+
+    def get_attribute_unlock_history(self) -> list[dict[str, Any]]:
+        """Return a Recorder-safe recent slice of unlock_history under HA's 16 KB limit."""
+        recent: list[dict[str, Any]] = []
+        used_bytes = 2  # JSON array brackets []
+        for record in self.unlock_history[:MAX_ATTR_UNLOCK_HISTORY_ITEMS]:
+            record_bytes = len(json.dumps(record, default=str, separators=(",", ":")).encode("utf-8"))
+            separator_bytes = 1 if recent else 0
+            if used_bytes + separator_bytes + record_bytes > MAX_ATTR_UNLOCK_HISTORY_BYTES:
+                break
+            recent.append(record)
+            used_bytes += separator_bytes + record_bytes
+        return recent
 
     @property
     def is_cloud_connected(self) -> bool:

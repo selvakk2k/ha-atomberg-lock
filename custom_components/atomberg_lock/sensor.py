@@ -132,7 +132,7 @@ class AtombergLastEventSensor(AtombergLockBaseEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return full unlock history and event attributes."""
         attrs: dict[str, Any] = {
-            "unlock_history": list(self.coordinator.unlock_history),
+            "unlock_history": self.coordinator.get_attribute_unlock_history(),
             "unlock_count": len(self.coordinator.unlock_history),
             "history_count": len(self.coordinator.unlock_history),
         }
