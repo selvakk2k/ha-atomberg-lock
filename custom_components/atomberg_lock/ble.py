@@ -56,6 +56,7 @@ class AtombergLockBLE:
         salt: bytes,
         ble_device: BLEDevice | None = None,
         slot_mappings: dict[int, str] | None = None,
+        ble_device_callback: Callable[[], BLEDevice | None] | None = None,
     ) -> None:
         """Initialize the BLE lock controller."""
         self.mac_address = mac_address.upper()
@@ -63,6 +64,7 @@ class AtombergLockBLE:
         self.salt = salt
         self.ble_device = ble_device
         self.slot_mappings = slot_mappings or dict(DEFAULT_SLOT_MAPPINGS)
+        self._ble_device_callback = ble_device_callback
 
         self.client: BleakClient | None = None
         self.session_token: bytes | None = None
@@ -135,7 +137,8 @@ class AtombergLockBLE:
         for i in range(0, len(packet), 20):
             chunk = packet[i : i + 20]
             await self.client.write_gatt_char(WRITE_UUID, chunk, response=False)
-            await asyncio.sleep(0.03)
+            if i + 20 < len(packet):
+                await asyncio.sleep(0.03)
 
     async def _execute_step(
         self,
@@ -181,6 +184,7 @@ class AtombergLockBLE:
                     self.mac_address,
                     max_attempts=3,
                     use_services_cache=True,
+                    ble_device_callback=self._ble_device_callback,
                 )
             else:
                 self.client = BleakClient(target, timeout=timeout)
@@ -188,7 +192,7 @@ class AtombergLockBLE:
 
             self._clear_buffers()
             await self.client.start_notify(NOTIFY_UUID, self._notification_handler)
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(0.1)
             _LOGGER.debug("Connected to Atomberg lock: %s", self.mac_address)
         except Exception as err:
             raise AtombergBLEError(f"Failed to connect to lock {self.mac_address}: {err}") from err

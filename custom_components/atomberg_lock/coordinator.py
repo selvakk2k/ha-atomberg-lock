@@ -185,6 +185,7 @@ class AtombergLockCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 salt=self.lock_salt,
                 ble_device=ble_dev,
                 slot_mappings=self.slot_mappings,
+                ble_device_callback=self._get_ble_device,
             )
             self._lock_device.register_event_callback(self._handle_live_event)
         else:
@@ -379,17 +380,9 @@ class AtombergLockCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self.is_locked = False
                 self.is_unlocking = False
 
-                # Immediately query battery status while BLE session is active
-                try:
-                    battery = await lock.get_battery()
-                    if battery is not None:
-                        self.battery_level = battery
-                except Exception as b_err:
-                    _LOGGER.debug("Could not poll battery after unlock: %s", b_err)
-
-                # Record unlock event
+                # Record unlock event and push UI state immediately before battery poll/disconnect
                 now_ts = int(time.time())
-                self.last_event = LiveEvent(
+                unlock_event = LiveEvent(
                     battery=self.battery_level or 100,
                     event="Unlocked via Bluetooth",
                     credential_type="Home Assistant (BLE)",
@@ -401,9 +394,21 @@ class AtombergLockCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     is_auto_lock=False,
                     is_tamper=False,
                 )
+                self.last_event = unlock_event
 
                 self._schedule_auto_relock()
                 self.async_set_updated_data(self._build_data_dict())
+
+                # Query battery status while BLE session is still active
+                try:
+                    battery = await lock.get_battery()
+                    if battery is not None:
+                        self.battery_level = battery
+                        if self.last_event is unlock_event:
+                            unlock_event.battery = battery
+                        self.async_set_updated_data(self._build_data_dict())
+                except Exception as b_err:
+                    _LOGGER.debug("Could not poll battery after unlock: %s", b_err)
             except Exception as err:
                 self.is_unlocking = False
                 self.async_set_updated_data(self._build_data_dict())
